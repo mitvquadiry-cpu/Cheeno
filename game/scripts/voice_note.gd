@@ -4,6 +4,7 @@ const RATE := 8000
 const LIMIT := 480000
 var partner: String
 var notify: Callable
+var header := Button.new()
 var action := Button.new()
 var discard := Button.new()
 var mode := "load"
@@ -22,6 +23,8 @@ var bus_name: StringName
 
 func _ready() -> void:
 	bus_name = StringName("VoiceNote%d" % get_instance_id())
+	add_child(header)
+	header.pressed.connect(_pressed)
 	add_child(action)
 	add_child(discard)
 	add_child(speaker)
@@ -43,12 +46,15 @@ func _ready() -> void:
 
 func _state(m: String, title: String) -> void:
 	mode = m
+	header.text = title if m in ["load","unlock","confirm"] else "وویس فعال است"
+	header.disabled = not m in ["unlock","confirm"]
+	action.visible = m in ["idle","draft","record"]
 	action.text = title
 	action.disabled = mode == "load"
 	discard.visible = mode in ["confirm", "record", "draft"]
 
 func _idle() -> void:
-	_state("idle", "ضبط وویس · ارسال ۱۰ سکه")
+	_state("idle", "ضبط")
 
 func cancel() -> void:
 	if mode == "confirm":
@@ -124,7 +130,7 @@ func _process(_dt: float) -> void:
 				count = 0
 				if pcm.size() >= LIMIT: break
 	var elapsed := Time.get_ticks_msec() - started
-	action.text = "توقف ضبط · %d / ۶۰ ثانیه" % int(elapsed / 1000)
+	action.text = "توقف %d/۶۰" % int(elapsed / 1000)
 	if elapsed >= 60000 or pcm.size() >= LIMIT: _finish()
 
 func _finish() -> void:
@@ -133,7 +139,7 @@ func _finish() -> void:
 		pcm.clear()
 		_idle()
 		notify.call("صدایی ضبط نشد؛ سکه‌ای کم نشد.")
-	else: _state("draft", "ارسال وویس %d ثانیه‌ای · ۱۰ سکه" % ceili(float(pcm.size()) / RATE))
+	else: _state("draft", "ارسال · ۱۰ سکه")
 
 func listen(mid: int) -> void:
 	if mode == "record": return

@@ -242,6 +242,7 @@ func _set_status(t: String) -> void:
 
 func _clear() -> void:
 	for c in content.get_children():
+		content.remove_child(c)
 		c.queue_free()
 
 
@@ -510,6 +511,11 @@ func _open_thread(partner: String) -> void:
 	voice.partner = partner
 	voice.notify = _set_status
 	content.add_child(voice)
+	var photo := preload("res://scripts/chat_photo.gd").new()
+	photo.name = "ChatPhoto"
+	photo.partner = partner
+	photo.notify = _set_status
+	content.add_child(photo)
 
 	var msgs := VBoxContainer.new()
 	msgs.name = "Msgs"
@@ -528,6 +534,9 @@ func _open_thread(partner: String) -> void:
 	_sinput(input)
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(input)
+	row.add_child(photo.pick_button)
+	voice.action.reparent(row,false)
+	voice.discard.reparent(row,false)
 	var send := Button.new()
 	send.text = "ارسال"
 	_sbtn(send, Color("#2fbf71"))
@@ -570,6 +579,11 @@ func _refresh_messages(msgs: VBoxContainer) -> void:
 		var box := HBoxContainer.new()
 		box.add_child(l)
 		var mid := int(m.get("id", 0))
+		if txt == "▧ عکس خصوصی":
+			var view := Button.new()
+			view.text = "دیدن عکس"
+			view.pressed.connect(func(): content.get_node("ChatPhoto").view(mid))
+			box.add_child(view)
 		if txt.begins_with("♫ پیام صوتی · "):
 			var play := Button.new()
 			play.text = "▶ پخش"
