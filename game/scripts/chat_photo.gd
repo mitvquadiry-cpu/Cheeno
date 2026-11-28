@@ -95,6 +95,18 @@ func _picked(b64: String) -> void:
 	_failed("")
 	_decode(Marshalls.base64_to_raw(b64))
 
+func _load_camera_jpeg(img: Image, raw: PackedByteArray) -> Error:
+	var err := img.load_jpg_from_buffer(raw)
+	if err == OK or raw.size() < 6 or raw[0] != 255 or raw[1] != 216: return err
+	# Some camera encoders end the last MCU interval with RSTn immediately
+	# before EOI, then append vendor metadata. Retry a copy without that RST.
+	for i in range(raw.size()-2, maxi(2,raw.size()-65536), -1):
+		if raw[i] == 255 and raw[i+1] == 217 and raw[i-2] == 255 and raw[i-1] >= 208 and raw[i-1] <= 215:
+			var copy := raw.slice(0,i)
+			copy[i-1] = 217
+			return img.load_jpg_from_buffer(copy)
+	return err
+
 func _decode(raw: PackedByteArray) -> void:
 	var img := Image.new()
 	if raw.size()>25*1024*1024:
@@ -103,7 +115,7 @@ func _decode(raw: PackedByteArray) -> void:
 	if raw.is_empty():
 		notify.call("فایل خالی است یا از گالری خوانده نشد.")
 		return
-	if img.load_jpg_from_buffer(raw)!=OK and img.load_png_from_buffer(raw)!=OK and img.load_webp_from_buffer(raw)!=OK and img.load_bmp_from_buffer(raw)!=OK:
+	if _load_camera_jpeg(img,raw)!=OK and img.load_png_from_buffer(raw)!=OK and img.load_webp_from_buffer(raw)!=OK and img.load_bmp_from_buffer(raw)!=OK:
 		if raw.size() >= 3 and raw[0] == 255 and raw[1] == 216 and raw[2] == 255:
 			notify.call("فایل نشانۀ JPEG دارد، اما بازی نتوانست آن را باز کند. در گالری یک کپی تازه ذخیره کن.")
 		else:

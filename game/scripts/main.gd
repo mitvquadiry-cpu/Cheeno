@@ -100,7 +100,12 @@ var photo_tex: Texture2D
 var rec_tex := {}
 
 
+const BUILD_CODE := 1 # Keep equal to Android export version/code.
+const RELEASE_URL := "https://game.donitoo.ir/cheeno-release.json"
+const SupportChat := preload("res://scripts/support_chat.gd")
+
 func _ready() -> void:
+	call_deferred("_check_release")
 	if FileAccess.file_exists("user://photo.jpg"):
 		var pi := Image.load_from_file("user://photo.jpg")
 		if pi:
@@ -242,6 +247,53 @@ func hint_rect() -> Rect2:
 func shuffle_rect() -> Rect2:
 	return Rect2(Vector2(370, 1084), Vector2(310, 56))
 
+
+func support_rect() -> Rect2:
+	return Rect2(Vector2(370,1216),Vector2(310,56))
+
+func _notice(title_text: String, body: String) -> AcceptDialog:
+	var dialog := AcceptDialog.new()
+	dialog.title = title_text
+	dialog.dialog_text = body
+	dialog.ok_button_text = "بستن"
+	dialog.exclusive = true
+	add_child(dialog)
+	dialog.visibility_changed.connect(func():
+		if not dialog.visible: dialog.queue_free())
+	return dialog
+
+func _support() -> void:
+	if Api.token.is_empty():
+		_notice("پشتیبانی چینو", "برای دیدن گفت‌وگوی خصوصی پشتیبانی، ابتدا وارد حساب بازی شو.").popup_centered()
+		return
+	if has_node("SupportChat"): return
+	var chat := SupportChat.new()
+	chat.name = "SupportChat"
+	add_child(chat)
+	chat.popup_centered_ratio(0.9)
+
+func _check_release() -> void:
+	var req := HTTPRequest.new()
+	req.timeout = 6.0
+	req.body_size_limit = 8192
+	add_child(req)
+	if req.request(RELEASE_URL,PackedStringArray(["Cache-Control: no-cache"])) != OK:
+		req.queue_free()
+		return
+	var res: Array = await req.request_completed
+	req.queue_free()
+	if res[0] != HTTPRequest.RESULT_SUCCESS or res[1] != 200: return
+	var parsed = JSON.parse_string(res[3].get_string_from_utf8())
+	if not (parsed is Dictionary): return
+	if int(parsed.get("version_code",0)) <= BUILD_CODE: return
+	var stores: Dictionary = {}
+	if parsed.get("bazaar_ready") == true: stores["بازار"] = "https://cafebazaar.ir/app/ir.donitoo.cheeno"
+	if parsed.get("myket_ready") == true: stores["مایکت"] = "https://myket.ir/app/ir.donitoo.cheeno"
+	if stores.is_empty(): return
+	var d := _notice("به‌روزرسانی چینو", "نسخهٔ جدید آماده است. فروشگاه نصب بازی را انتخاب کن.")
+	for store in stores: d.add_button(store,true,store)
+	d.custom_action.connect(func(key): OS.shell_open(stores[str(key)]); d.hide())
+	d.popup_centered()
 
 func boom_rect() -> Rect2:
 	return Rect2(Vector2(40, 1216), Vector2(310, 56))
@@ -459,6 +511,9 @@ func _press(p: Vector2) -> void:
 		return
 	if shuffle_rect().has_point(p):
 		_shuffle()
+		return
+	if support_rect().has_point(p):
+		_support()
 		return
 	if boom_rect().has_point(p):
 		_explode()
@@ -1820,6 +1875,7 @@ func _draw() -> void:
 	_badge(shuffle_rect(), "shuffle")
 	_badge(undo_rect(), "undo")
 	_badge(rotate_rect(), "rotate")
+	_btn(support_rect(), "پشتیبانی", Color("#215960"), 22)
 	_btn(boom_rect(), "انفجار: %d سکه" % BOOM_COST, Color("#7a2a3a") if boom_mode else Color("#140d2b"), 22)
 	_btn(shop_rect(), "خرید سکه", Color("#3a2a7a"), 22)
 	_btn(records_rect(), "رکوردها", Color("#140d2b"), 22)
