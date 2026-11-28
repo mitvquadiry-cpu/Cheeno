@@ -14,22 +14,28 @@ func _ready() -> void:
 	veil.color = Color("#0a0c20dc")
 	add_child(veil)
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var scroll := ScrollContainer.new()
+	veil.add_child(scroll)
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var center := CenterContainer.new()
-	veil.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 	var card := PanelContainer.new()
+	card.custom_minimum_size.x = minf(920, get_viewport().get_visible_rect().size.x * 0.94)
 	center.add_child(card)
 	card.add_theme_stylebox_override("panel", _style("#242442", "#e5ba73", 26))
 	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 15)
+	stack.add_theme_constant_override("separation", 24)
 	card.add_child(stack)
-	stack.add_child(_label("✦   جایزه‌های چینو   ✦", 32, "#ffe3a2"))
-	stack.add_child(_label("امتیاز جمع کن و هدیه بگیر!", 23, "#faf5ff"))
+	stack.add_child(_label("✦   جایزه‌های چینو   ✦", 54, "#ffe3a2"))
+	stack.add_child(_label("امتیاز جمع کن و هدیه بگیر!", 36, "#faf5ff"))
 	_prize(stack, CONSOLE, "۵۰۰٬۰۰۰ امتیاز", "یک دستگاه PS5", "#304668")
 	_prize(stack, LAPTOP, "۱٬۰۰۰٬۰۰۰ امتیاز", "یک لپ‌تاپ گیمینگ", "#483761")
 	var go := Button.new()
 	go.text = "بزن بریم!"
-	go.add_theme_font_size_override("font_size", 26)
+	go.add_theme_font_size_override("font_size", 40)
 	go.add_theme_stylebox_override("normal", _style("#206663", "#78decd", 12))
 	stack.add_child(go)
 	go.pressed.connect(queue_free)
@@ -48,6 +54,7 @@ func _style(bg: String, edge: String, pad: int) -> StyleBoxFlat:
 
 func _label(txt: String, fs: int, color: String) -> Label:
 	var l := Label.new()
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.text = txt
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", fs)
@@ -65,10 +72,10 @@ func _prize(parent: VBoxContainer, image: Texture2D, score: String, prize: Strin
 	icon.texture = image
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2(78, 62)
+	icon.custom_minimum_size = Vector2(140, 125)
 	row.add_child(icon)
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
-	text.add_child(_label(score, 23, "#ffdf9c"))
-	text.add_child(_label(prize, 23, "#ffffff"))
+	text.add_child(_label(score, 40, "#ffdf9c"))
+	text.add_child(_label(prize, 40, "#ffffff"))

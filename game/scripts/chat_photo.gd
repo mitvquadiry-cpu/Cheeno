@@ -170,4 +170,36 @@ func view_inline(mid: int, body: VBoxContainer, btn: Button) -> void:
 	picture.texture = ImageTexture.create_from_image(img)
 	body.add_child(picture)
 	body.move_child(picture,0)
+	var enlarge := Button.new()
+	enlarge.flat = true
+	enlarge.modulate.a = 0
+	enlarge.tooltip_text = "نمایش تمام‌صفحه"
+	picture.add_child(enlarge)
+	enlarge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	enlarge.pressed.connect(func(): _fullscreen(picture.texture))
 	btn.text = "بستن عکس"
+
+func _fullscreen(tex: Texture2D) -> void:
+	if has_node("PhotoFullscreen"): return
+	var layer_ui := CanvasLayer.new()
+	layer_ui.name = "PhotoFullscreen"
+	layer_ui.layer = 110
+	add_child(layer_ui)
+	var bg := ColorRect.new()
+	bg.color = Color.BLACK
+	layer_ui.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var screen := TextureRect.new()
+	screen.texture = tex
+	screen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	screen.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(screen)
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var close := Button.new()
+	close.text = "بازگشت به چت"
+	Paint.skin(close,Color("176f7c"),170,60)
+	bg.add_child(close)
+	close.position = Vector2(18,24)
+	close.pressed.connect(layer_ui.queue_free)
+	close.grab_focus()
