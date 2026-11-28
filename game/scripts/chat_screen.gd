@@ -505,6 +505,11 @@ func _open_thread(partner: String) -> void:
 			afb.disabled = false
 	)
 	acts.add_child(afb)
+	var voice := preload("res://scripts/voice_note.gd").new()
+	voice.name = "VoiceNote"
+	voice.partner = partner
+	voice.notify = _set_status
+	content.add_child(voice)
 
 	var msgs := VBoxContainer.new()
 	msgs.name = "Msgs"
@@ -548,6 +553,7 @@ func _to_bottom(delay := false) -> void:
 
 func _refresh_messages(msgs: VBoxContainer) -> void:
 	var r: Dictionary = await Api.chat_messages(current_with)
+	if not is_instance_valid(msgs) or msgs.is_queued_for_deletion(): return
 	if not r.ok:
 		_set_status(_err(r, "خطا در بارگذاری پیام‌ها."))
 		return
@@ -564,6 +570,15 @@ func _refresh_messages(msgs: VBoxContainer) -> void:
 		var box := HBoxContainer.new()
 		box.add_child(l)
 		var mid := int(m.get("id", 0))
+		if txt.begins_with("♫ پیام صوتی · "):
+			var play := Button.new()
+			play.text = "▶ پخش"
+			_sbtn(play, Color("#30716e"))
+			play.pressed.connect(func():
+				var voice := content.get_node_or_null("VoiceNote")
+				if voice and not call_active and not incoming_ringing: voice.listen(mid)
+			)
+			box.add_child(play)
 		if not mine:
 			var rep := Button.new()
 			rep.text = "گزارش"
@@ -789,7 +804,7 @@ func _call_start(nm: String) -> void:
 		return
 	call_id = int(r2.data.get("id", 0))
 	call_ready = false
-	_audio_start(true, r2.data.get("turn", {}))
+	_audio_start(true)
 	if audio:
 		audio.mute_send = true
 	_ring("back")
@@ -798,6 +813,8 @@ func _call_start(nm: String) -> void:
 
 
 func _call_ui(t: String, incoming: bool) -> void:
+	var voice := content.get_node_or_null("VoiceNote")
+	if voice: voice.interrupt()
 	var v := _popup(t)
 	var cardp := v.get_parent() as Control
 	cardp.position = Vector2(30, 160)
@@ -824,7 +841,7 @@ func _call_ui(t: String, incoming: bool) -> void:
 			if r.ok:
 				_ring("")
 				call_t0 = Time.get_ticks_msec()
-				_audio_start(false, r.data.get("turn", {}))
+				_audio_start(false)
 				_call_ui("تماس برقرار است", false)
 				_call_loop(false)
 			else:
@@ -874,7 +891,6 @@ func _call_tick_ui() -> void:
 	else:
 		st = "صدا: غیرفعال"
 	if audio and is_instance_valid(audio):
-		st += "\n" + audio.diagnostic()
 		st += "\nمیک: " + (str(audio.nat.recInfo()) + (" روشن" if audio.nat_on else " خاموش") if audio.nat != null else "بدون پلاگین")
 	cl.text += "\n" + st
 
@@ -934,11 +950,11 @@ var audio: Node
 var incoming_ringing := false
 
 
-func _audio_start(caller: bool, turn: Dictionary) -> void:
+func _audio_start(caller: bool) -> void:
 	_audio_stop()
 	audio = load("res://scripts/call_audio.gd").new()
 	add_child(audio)
-	if not audio.start(call_id, caller, turn):
+	if not audio.start(call_id, caller):
 		_set_status("مکالمه‌ی صوتی روی این دستگاه پشتیبانی نمی‌شود.")
 		audio.queue_free()
 		audio = null
