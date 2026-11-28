@@ -104,7 +104,10 @@ func _decode(raw: PackedByteArray) -> void:
 		notify.call("فایل خالی است یا از گالری خوانده نشد.")
 		return
 	if img.load_jpg_from_buffer(raw)!=OK and img.load_png_from_buffer(raw)!=OK and img.load_webp_from_buffer(raw)!=OK and img.load_bmp_from_buffer(raw)!=OK:
-		notify.call("عکس خوانده نشد؛ JPG، PNG یا WebP انتخاب کن. برای HEIC از عکس اسکرین‌شات بگیر.")
+		if raw.size() >= 3 and raw[0] == 255 and raw[1] == 216 and raw[2] == 255:
+			notify.call("فایل نشانۀ JPEG دارد، اما بازی نتوانست آن را باز کند. در گالری یک کپی تازه ذخیره کن.")
+		else:
+			notify.call("تصویر دریافتی قابل خواندن نیست (کد %s)." % raw.slice(0,mini(12,raw.size())).hex_encode())
 		return
 	var scale_factor := minf(1.0,960.0/maxi(img.get_width(),img.get_height()))
 	if scale_factor < 1: img.resize(maxi(1,roundi(img.get_width()*scale_factor)),maxi(1,roundi(img.get_height()*scale_factor)))

@@ -242,7 +242,7 @@ func _set_status(t: String) -> void:
 
 
 func _clear() -> void:
-	for key in ["MediaBar","Composer"]:
+	for key in ["Composer"]:
 		var strip := root.get_node_or_null(key)
 		if strip:
 			root.remove_child(strip)
@@ -519,8 +519,7 @@ func _open_thread(partner: String) -> void:
 	var bar := HBoxContainer.new()
 	bar.name = "MediaBar"
 	bar.add_theme_constant_override("separation",10)
-	root.add_child(bar)
-	root.move_child(bar, root.get_node("Scroll").get_index())
+	content.add_child(bar)
 	voice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	voice.header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(voice)
@@ -609,14 +608,14 @@ func _refresh_messages(msgs: VBoxContainer) -> void:
 		if txt == "▧ عکس خصوصی":
 			var view := Button.new()
 			view.text = "دیدن عکس"
-			view.pressed.connect(func(): root.get_node("MediaBar/ChatPhoto").view(mid))
+			view.pressed.connect(func(): content.get_node("MediaBar/ChatPhoto").view(mid))
 			box.add_child(view)
 		if txt.begins_with("♫ پیام صوتی · "):
 			var play := Button.new()
 			play.text = "▶ پخش"
 			_sbtn(play, Color("#30716e"))
 			play.pressed.connect(func():
-				var voice := root.get_node_or_null("MediaBar/VoiceNote")
+				var voice := content.get_node_or_null("MediaBar/VoiceNote")
 				if voice and not call_active and not incoming_ringing: voice.listen(mid)
 			)
 			box.add_child(play)
@@ -854,7 +853,7 @@ func _call_start(nm: String) -> void:
 
 
 func _call_ui(t: String, incoming: bool) -> void:
-	var voice := root.get_node_or_null("MediaBar/VoiceNote")
+	var voice := content.get_node_or_null("MediaBar/VoiceNote")
 	if voice: voice.interrupt()
 	var v := _popup(t)
 	var cardp := v.get_parent() as Control
