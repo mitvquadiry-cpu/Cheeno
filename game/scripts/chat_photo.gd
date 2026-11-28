@@ -144,16 +144,30 @@ func _send() -> void:
 	if r.ok: draft.clear()
 	notify.call("عکس ارسال شد." if r.ok else r.data.get("message","ارسال تأیید نشد."))
 
-func view(mid: int) -> void:
+func view_inline(mid: int, body: VBoxContainer, btn: Button) -> void:
+	var shown := body.get_node_or_null("Picture")
+	if shown:
+		body.remove_child(shown)
+		shown.queue_free()
+		btn.text = "دیدن عکس"
+		return
+	btn.disabled = true
+	btn.text = "در حال دریافت…"
 	var r: Dictionary = await Api._request("photo-chat/view&id=%d"%mid,HTTPClient.METHOD_GET)
+	if not is_instance_valid(btn) or not btn.is_inside_tree(): return
+	btn.disabled = false
 	var img := Image.new()
 	if not r.ok or img.load_jpg_from_buffer(Marshalls.base64_to_raw(str(r.data.get("jpg",""))))!=OK:
-		notify.call("عکس در دسترس نیست.")
+		btn.text = "دریافت نشد · تلاش دوباره"
 		return
-	var d := AcceptDialog.new()
-	d.title = "عکس خصوصی"
-	add_child(d)
-	_texture(d,img)
-	d.visibility_changed.connect(func():
-		if not d.visible: d.queue_free())
-	d.popup_centered()
+	var picture := TextureRect.new()
+	picture.name = "Picture"
+	var factor := minf(340.0/img.get_width(),400.0/img.get_height())
+	picture.custom_minimum_size = Vector2(img.get_width(),img.get_height())*factor
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.texture = ImageTexture.create_from_image(img)
+	body.add_child(picture)
+	body.move_child(picture,0)
+	btn.text = "بستن عکس"

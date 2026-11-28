@@ -592,24 +592,41 @@ func _refresh_messages(msgs: VBoxContainer) -> void:
 	if not r.ok:
 		_set_status(_err(r, "خطا در بارگذاری پیام‌ها."))
 		return
+	var photos := {}
 	for c in msgs.get_children():
-		c.queue_free()
+		if c.has_meta("photo_id"):
+			photos[c.get_meta("photo_id")] = c
+		else:
+			msgs.remove_child(c)
+			c.queue_free()
 	var items: Array = r.data.get("items", [])
 	if items.is_empty():
 		_empty_note(msgs, "هنوز پیامی نیست. اولین پیام را بفرست")
 	for m in items:
 		var mine: bool = m.get("mine", false)
 		var txt := str(m.get("text", ""))
+		var mid := int(m.get("id", 0))
+		if txt == "▧ عکس خصوصی" and photos.has(mid):
+			var previous: Control = photos[mid]
+			msgs.move_child(previous,-1)
+			if mine and m.get("read",false):
+				var stamp: Label = previous.get_meta("stamp")
+				stamp.text = stamp.text.trim_suffix("✓✓").trim_suffix("✓").strip_edges()+"  ✓✓"
+			photos.erase(mid)
+			continue
 		var l := _label(txt, 24)
 		l.custom_minimum_size.x = mini(80 + txt.length() * 16, 440)
 		var box := HBoxContainer.new()
 		box.add_child(l)
-		var mid := int(m.get("id", 0))
+		var photo_body: VBoxContainer
 		if txt == "▧ عکس خصوصی":
+			l.hide()
+			photo_body = VBoxContainer.new()
 			var view := Button.new()
 			view.text = "دیدن عکس"
-			view.pressed.connect(func(): content.get_node("MediaBar/ChatPhoto").view(mid))
-			box.add_child(view)
+			_sbtn(view, Color("#176f7c"))
+			photo_body.add_child(view)
+			view.pressed.connect(func(): content.get_node("MediaBar/ChatPhoto").view_inline(mid,photo_body,view))
 		if txt.begins_with("♫ پیام صوتی · "):
 			var play := Button.new()
 			play.text = "▶ پخش"
@@ -655,12 +672,18 @@ func _refresh_messages(msgs: VBoxContainer) -> void:
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		var bv := VBoxContainer.new()
 		bv.add_theme_constant_override("separation", 2)
-		box.get_parent()
+		if photo_body:
+			bv.add_child(photo_body)
+			wrap.set_meta("photo_id",mid)
+			wrap.set_meta("stamp",tl)
 		bv.add_child(box)
 		bv.add_child(tl)
 		bp.add_child(bv)
 		bp.size_flags_horizontal = Control.SIZE_SHRINK_END if mine else Control.SIZE_SHRINK_BEGIN
 		wrap.add_child(bp)
+	for removed in photos.values():
+		msgs.remove_child(removed)
+		removed.queue_free()
 
 
 func _live_loop(partner: String) -> void:
