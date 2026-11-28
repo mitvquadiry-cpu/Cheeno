@@ -1,4 +1,5 @@
 extends Button
+const Paint := preload("res://scripts/chat_skin.gd")
 var partner: String
 var notify: Callable
 var pick_button := Button.new()
@@ -7,7 +8,7 @@ var ticket := ""
 var native: Object
 
 func _ready() -> void:
-	text = "فعال‌سازی عکس · ۵۰۰ سکه"
+	text = "عکس · ۵۰۰ سکه"
 	disabled = true
 	pick_button.text = "عکس"
 	pick_button.hide()
@@ -19,11 +20,24 @@ func _ready() -> void:
 func _active(on: bool) -> void:
 	disabled = on
 	pick_button.visible = on
-	if on: text = "عکس فعال است"
+	if on: text = "عکس فعال"
 
 func _dialog(title_text: String) -> ConfirmationDialog:
 	var d := ConfirmationDialog.new()
-	d.title = title_text
+	d.title = "عکس خصوصی"
+	d.dialog_text = title_text
+	d.get_label().horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	d.get_label().add_theme_font_size_override("font_size",22)
+	d.min_size = Vector2i(360,180)
+	d.ok_button_text = "تأیید"
+	d.cancel_button_text = "لغو"
+	Paint.skin(d.get_ok_button(),Color("176f7c"),98,52)
+	Paint.skin(d.get_cancel_button(),Color("594478"),98,52)
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color("2b2147")
+	panel.set_corner_radius_all(18)
+	panel.set_content_margin_all(16)
+	d.add_theme_stylebox_override("panel",panel)
 	add_child(d)
 	d.visibility_changed.connect(func():
 		if not d.visible: d.queue_free())
@@ -72,6 +86,8 @@ func _exit_tree() -> void:
 	_disconnect_picker()
 
 func _failed(_why: String) -> void:
+	if _why=="too large": notify.call("حجم عکس بیشتر از ۲۵ مگابایت است؛ نسخهٔ کوچک‌تر را انتخاب کن.")
+	elif _why not in ["cancel",""]: notify.call("فایل باز نشد؛ یک عکس ذخیره‌شده روی گوشی انتخاب کن.")
 	_disconnect_picker()
 	pick_button.disabled = false
 
@@ -81,12 +97,21 @@ func _picked(b64: String) -> void:
 
 func _decode(raw: PackedByteArray) -> void:
 	var img := Image.new()
-	if raw.size()>10000000 or (img.load_jpg_from_buffer(raw)!=OK and img.load_png_from_buffer(raw)!=OK and img.load_webp_from_buffer(raw)!=OK):
-		notify.call("تصویر قابل استفاده نیست.")
+	if raw.size()>25*1024*1024:
+		notify.call("حجم عکس بیشتر از ۲۵ مگابایت است؛ نسخهٔ کوچک‌تر را انتخاب کن.")
+		return
+	if raw.is_empty():
+		notify.call("فایل خالی است یا از گالری خوانده نشد.")
+		return
+	if img.load_jpg_from_buffer(raw)!=OK and img.load_png_from_buffer(raw)!=OK and img.load_webp_from_buffer(raw)!=OK and img.load_bmp_from_buffer(raw)!=OK:
+		notify.call("عکس خوانده نشد؛ JPG، PNG یا WebP انتخاب کن. برای HEIC از عکس اسکرین‌شات بگیر.")
 		return
 	var scale_factor := minf(1.0,960.0/maxi(img.get_width(),img.get_height()))
 	if scale_factor < 1: img.resize(maxi(1,roundi(img.get_width()*scale_factor)),maxi(1,roundi(img.get_height()*scale_factor)))
 	draft = img.save_jpg_to_buffer(0.78)
+	while draft.size()>786432:
+		img.resize(maxi(1,img.get_width()*3/4),maxi(1,img.get_height()*3/4))
+		draft = img.save_jpg_to_buffer(0.74)
 	ticket = Crypto.new().generate_random_bytes(16).hex_encode()
 	_preview()
 
@@ -102,6 +127,8 @@ func _preview() -> void:
 	var img := Image.new()
 	if img.load_jpg_from_buffer(draft)!=OK: return
 	var d := _dialog("ارسال عکس · ۲۰ سکه")
+	d.dialog_text = ""
+	d.ok_button_text = "ارسال · ۲۰ سکه"
 	_texture(d,img)
 	d.canceled.connect(func(): draft.clear())
 	d.confirmed.connect(_send)

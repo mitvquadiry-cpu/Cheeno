@@ -1,5 +1,6 @@
 extends HBoxContainer
 
+const Paint := preload("res://scripts/chat_skin.gd")
 const RATE := 8000
 const LIMIT := 480000
 var partner: String
@@ -46,10 +47,14 @@ func _ready() -> void:
 
 func _state(m: String, title: String) -> void:
 	mode = m
-	header.text = title if m in ["load","unlock","confirm"] else "وویس فعال است"
+	header.text = ("صدا · ۵۰۰ سکه" if m=="unlock" else ("خرید · ۵۰۰ سکه؟" if m=="confirm" else title)) if m in ["load","unlock","confirm"] else "وویس فعال"
+	header.tooltip_text = title
 	header.disabled = not m in ["unlock","confirm"]
 	action.visible = m in ["idle","draft","record"]
-	action.text = title
+	action.tooltip_text = "ضبط وویس · ارسال ۱۰ سکه" if m=="idle" else title
+	action.text = "۱۰ سکه" if m=="draft" else ""
+	action.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if m=="idle" else HORIZONTAL_ALIGNMENT_LEFT
+	action.icon = Paint.glyph(Paint.SEND if m=="draft" else (Paint.STOP if m=="record" else Paint.MIC))
 	action.disabled = mode == "load"
 	discard.visible = mode in ["confirm", "record", "draft"]
 
@@ -130,7 +135,7 @@ func _process(_dt: float) -> void:
 				count = 0
 				if pcm.size() >= LIMIT: break
 	var elapsed := Time.get_ticks_msec() - started
-	action.text = "توقف %d/۶۰" % int(elapsed / 1000)
+	action.text = "%02d:%02d" % [int(elapsed/60000),int(elapsed/1000)%60]
 	if elapsed >= 60000 or pcm.size() >= LIMIT: _finish()
 
 func _finish() -> void:

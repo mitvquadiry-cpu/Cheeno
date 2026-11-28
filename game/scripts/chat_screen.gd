@@ -3,6 +3,7 @@ extends Control
 # صفحه‌ی چت خصوصی. همه‌ی UI در کد ساخته می‌شود تا نیازی به تغییر main.tscn نباشد.
 # نام‌ها و پیام‌ها فقط از سرور می‌آیند؛ سرور همه‌ی قوانین (سکه، بلاک، محدودیت) را چک می‌کند.
 
+const Paint := preload("res://scripts/chat_skin.gd")
 const PhotoC := preload("res://scripts/photo_cache.gd")
 const NAME_MAX := 40
 const MSG_MAX := 200
@@ -241,6 +242,11 @@ func _set_status(t: String) -> void:
 
 
 func _clear() -> void:
+	for key in ["MediaBar","Composer"]:
+		var strip := root.get_node_or_null(key)
+		if strip:
+			root.remove_child(strip)
+			strip.queue_free()
 	for c in content.get_children():
 		content.remove_child(c)
 		c.queue_free()
@@ -510,12 +516,22 @@ func _open_thread(partner: String) -> void:
 	voice.name = "VoiceNote"
 	voice.partner = partner
 	voice.notify = _set_status
-	content.add_child(voice)
+	var bar := HBoxContainer.new()
+	bar.name = "MediaBar"
+	bar.add_theme_constant_override("separation",10)
+	root.add_child(bar)
+	root.move_child(bar, root.get_node("Scroll").get_index())
+	voice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	voice.header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(voice)
+	Paint.skin(voice.header,Color("7553aa"),0,60,Paint.MIC)
 	var photo := preload("res://scripts/chat_photo.gd").new()
 	photo.name = "ChatPhoto"
 	photo.partner = partner
 	photo.notify = _set_status
-	content.add_child(photo)
+	photo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(photo)
+	Paint.skin(photo,Color("176f7c"),0,60,Paint.PHOTO)
 
 	var msgs := VBoxContainer.new()
 	msgs.name = "Msgs"
@@ -524,13 +540,12 @@ func _open_thread(partner: String) -> void:
 	content.add_child(msgs)
 
 	var row := HBoxContainer.new()
-	content.add_child(row)
-	var pad := Control.new()
-	pad.custom_minimum_size = Vector2(0, 40)
-	content.add_child(pad)
+	row.name = "Composer"
+	row.add_theme_constant_override("separation",8)
+	root.add_child(row)
 	var input := LineEdit.new()
 	input.max_length = MSG_MAX
-	input.placeholder_text = "پیام (حداکثر ۲۰۰ حرف، ۲ سکه)"
+	input.placeholder_text = "پیام بنویس…"
 	_sinput(input)
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(input)
@@ -539,7 +554,19 @@ func _open_thread(partner: String) -> void:
 	voice.discard.reparent(row,false)
 	var send := Button.new()
 	send.text = "ارسال"
-	_sbtn(send, Color("#2fbf71"))
+	voice.action.size_flags_horizontal = Control.SIZE_FILL
+	photo.pick_button.text = ""
+	photo.pick_button.tooltip_text = "انتخاب عکس"
+	photo.pick_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Paint.skin(photo.pick_button,Color("176f7c"),68,68,Paint.PHOTO)
+	Paint.skin(voice.action,Color("7553aa"),68,68,Paint.MIC)
+	Paint.skin(voice.discard,Color("884358"),64,68,Paint.CROSS)
+	voice.discard.text = ""
+	voice.discard.tooltip_text = "لغو"
+	voice.discard.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Paint.skin(send,Color("167958"),96,68,Paint.SEND)
+	input.custom_minimum_size.y = 68
+	input.tooltip_text = "حداکثر ۲۰۰ حرف · ارسال ۲ سکه"
 	row.add_child(send)
 	send.pressed.connect(func(): _send(input, send))
 	input.text_submitted.connect(func(_t): _send(input, send))
@@ -582,14 +609,14 @@ func _refresh_messages(msgs: VBoxContainer) -> void:
 		if txt == "▧ عکس خصوصی":
 			var view := Button.new()
 			view.text = "دیدن عکس"
-			view.pressed.connect(func(): content.get_node("ChatPhoto").view(mid))
+			view.pressed.connect(func(): root.get_node("MediaBar/ChatPhoto").view(mid))
 			box.add_child(view)
 		if txt.begins_with("♫ پیام صوتی · "):
 			var play := Button.new()
 			play.text = "▶ پخش"
 			_sbtn(play, Color("#30716e"))
 			play.pressed.connect(func():
-				var voice := content.get_node_or_null("VoiceNote")
+				var voice := root.get_node_or_null("MediaBar/VoiceNote")
 				if voice and not call_active and not incoming_ringing: voice.listen(mid)
 			)
 			box.add_child(play)
@@ -827,7 +854,7 @@ func _call_start(nm: String) -> void:
 
 
 func _call_ui(t: String, incoming: bool) -> void:
-	var voice := content.get_node_or_null("VoiceNote")
+	var voice := root.get_node_or_null("MediaBar/VoiceNote")
 	if voice: voice.interrupt()
 	var v := _popup(t)
 	var cardp := v.get_parent() as Control
