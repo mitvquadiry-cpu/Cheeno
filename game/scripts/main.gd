@@ -100,7 +100,9 @@ var photo_tex: Texture2D
 var rec_tex := {}
 
 
-const BUILD_CODE := 1 # Keep equal to Android export version/code.
+const INVITE_IMAGE := preload("res://art/invite.webp")
+const INVITE_BUTTON := Rect2(110, 302, 500, 56)
+const BUILD_CODE := 2 # Keep equal to Android export version/code.
 const RELEASE_URL := "https://game.donitoo.ir/cheeno-release.json"
 var release_pending := false
 var release_dialog: AcceptDialog
@@ -586,6 +588,10 @@ func _press_panel(p: Vector2) -> void:
 		return
 	# لمس بیرون پنل یا غیر از دکمهٔ بستن، پنل را نمی‌بندد
 	if close_rect().has_point(p):
+		if panel == "invite":
+			panel = "profile"
+			queue_redraw()
+			return
 		panel = ""
 		_close_login_edit()
 		Save.save()
@@ -621,6 +627,10 @@ func _press_panel(p: Vector2) -> void:
 					queue_redraw()
 					return
 		"profile":
+			if INVITE_BUTTON.has_point(p):
+				panel = "invite"
+				queue_redraw()
+				return
 			if photo_tex and Api.token != "" and (p - Vector2(360, 440)).length() < 56:
 				photo_zoom = true
 				return
@@ -1924,9 +1934,9 @@ func _draw_panel(vp: Vector2, f: Font) -> void:
 	var pr := panel_rect()
 	draw_rect(pr, Color("#1a1036"))
 	draw_rect(pr, Color("#4b3a8a"), false, 3.0)
-	var title: String = {"skins": "پوسته‌ها", "sound": "صدا", "profile": "پروفایل", "login": "ورود", "shop": "خرید سکه", "records": "رکوردها", "name": "تغییر نام", "redeem": "کد هدیه", "codes": "کدهای هدیه", "newcode": "کد جدید", "daily": "هدیهٔ امروز"}.get(panel, "")
-	draw_string(f, Vector2(0, 330), title, HORIZONTAL_ALIGNMENT_CENTER, 720, 40, Color.WHITE)
-	draw_string(f, Vector2(0, 370 if panel != "skins" else 1000), "سکه: %d" % _coins() if not panel in ["login", "name", "redeem", "newcode"] else "",
+	var title: String = {"skins": "پوسته‌ها", "sound": "صدا", "invite": "معرفی به دوستان", "profile": "پروفایل", "login": "ورود", "shop": "خرید سکه", "records": "رکوردها", "name": "تغییر نام", "redeem": "کد هدیه", "codes": "کدهای هدیه", "newcode": "کد جدید", "daily": "هدیهٔ امروز"}.get(panel, "")
+	draw_string(f, Vector2(0, 288 if panel == "profile" else 330), title, HORIZONTAL_ALIGNMENT_CENTER, 720, 40, Color.WHITE)
+	draw_string(f, Vector2(0, 384 if panel == "profile" else (370 if panel != "skins" else 1000)), "سکه: %d" % _coins() if not panel in ["invite", "login", "name", "redeem", "newcode"] else "",
 		HORIZONTAL_ALIGNMENT_CENTER, 720, 24, Color("#ffd166"))
 	match panel:
 		"daily":
@@ -1998,7 +2008,12 @@ func _draw_panel(vp: Vector2, f: Font) -> void:
 			draw_rect(s, Color("#2a1f4f"))
 			draw_rect(Rect2(s.position, Vector2(s.size.x * Save.volume, s.size.y)), Color("#ff6ad5"))
 			draw_circle(Vector2(s.position.x + s.size.x * Save.volume, s.position.y + 20), 24, Color.WHITE)
+		"invite":
+			var sz := INVITE_IMAGE.get_size() * (552.0 / INVITE_IMAGE.get_height())
+			draw_texture_rect(INVITE_IMAGE, Rect2(Vector2((720.0 - sz.x) / 2, 352), sz), false)
 		"profile":
+			_btn(INVITE_BUTTON, "معرفی به دوستان", Color("#8240bb"), 30)
+			draw_rect(INVITE_BUTTON, Color("#ffd57a"), false, 3.0)
 			_draw_avatar(Vector2(360, 440), 50)
 			if Api.token != "":
 				_btn(Rect2(Vector2(110, 886), Vector2(500, 60)), "عکس پروفایل (۵۰۰ سکه)", Color("#1f8a55"), 24)
