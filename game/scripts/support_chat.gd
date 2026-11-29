@@ -72,6 +72,10 @@ func _ready() -> void:
 	box.add_child(status)
 	var row := HBoxContainer.new()
 	box.add_child(row)
+	row.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	draft.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	draft.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	draft.text_direction = Control.TEXT_DIRECTION_RTL
 	draft.placeholder_text = "پیامت را بنویس…"
 	draft.max_length = 1000
 	draft.size_flags_horizontal = Control.SIZE_EXPAND_FILL

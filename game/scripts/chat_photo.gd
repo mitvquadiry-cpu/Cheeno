@@ -6,6 +6,8 @@ var pick_button := Button.new()
 var draft := PackedByteArray()
 var ticket := ""
 var native: Object
+var active_timers := {}
+const Compose := preload("res://scripts/photo_compose.gd")
 
 func _ready() -> void:
 	text = "عکس · ۵۰۰ سکه"
@@ -141,17 +143,16 @@ func _texture(d: Window, img: Image) -> void:
 func _preview() -> void:
 	var img := Image.new()
 	if img.load_jpg_from_buffer(draft)!=OK: return
-	var d := _dialog("ارسال عکس · ۲۰ سکه")
-	d.dialog_text = ""
-	d.ok_button_text = "ارسال · ۲۰ سکه"
-	_texture(d,img)
+	var d := Compose.new()
+	add_child(d)
 	d.canceled.connect(func(): draft.clear())
-	d.confirmed.connect(_send)
-	d.popup_centered()
+	d.submit.connect(_send)
+	d.compose(img)
 
-func _send() -> void:
+func _send(seconds: int) -> void:
 	pick_button.disabled = true
-	var r: Dictionary = await Api._request("photo-chat/send",HTTPClient.METHOD_POST,{"ticket":ticket,"jpg":Marshalls.raw_to_base64(draft),"to":partner})
+	var path := "photo-chat/send-timed" if seconds > 0 else "photo-chat/send"
+	var r: Dictionary = await Api._request(path,HTTPClient.METHOD_POST,{"ticket":ticket,"jpg":Marshalls.raw_to_base64(draft),"to":partner,"seconds":seconds})
 	pick_button.disabled = false
 	if r.ok: draft.clear()
 	notify.call("عکس ارسال شد." if r.ok else r.data.get("message","ارسال تأیید نشد."))
@@ -165,10 +166,16 @@ func view_inline(mid: int, body: VBoxContainer, btn: Button) -> void:
 		return
 	btn.disabled = true
 	btn.text = "در حال دریافت…"
-	var r: Dictionary = await Api._request("photo-chat/view&id=%d"%mid,HTTPClient.METHOD_GET)
+	var start := Time.get_ticks_msec()
+	var wall := Time.get_unix_time_from_system()
+	var r: Dictionary = await Api._request("photo-chat/view3&id=%d"%mid,HTTPClient.METHOD_GET)
 	if not is_instance_valid(btn) or not btn.is_inside_tree(): return
 	btn.disabled = false
 	var img := Image.new()
+	if int(r.get("code",0)) in [410,403]:
+		btn.text = "عکس منقضی شد" if int(r.code)==410 else "ویژهٔ گیرنده"
+		btn.disabled = true
+		return
 	if not r.ok or img.load_jpg_from_buffer(Marshalls.base64_to_raw(str(r.data.get("jpg",""))))!=OK:
 		btn.text = "دریافت نشد · تلاش دوباره"
 		return
@@ -188,16 +195,40 @@ func view_inline(mid: int, body: VBoxContainer, btn: Button) -> void:
 	enlarge.tooltip_text = "نمایش تمام‌صفحه"
 	picture.add_child(enlarge)
 	enlarge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	enlarge.pressed.connect(func(): _fullscreen(picture.texture))
+	enlarge.pressed.connect(func(): _fullscreen(picture.texture,mid))
 	btn.text = "بستن عکس"
+	var left := int(r.data.get("remaining",0))
+	if left > 0:
+		active_timers[mid] = {"btn":btn,"body":body,"until":start+left*1000,"wall":wall+left}
+		_process(0)
 
-func _fullscreen(tex: Texture2D) -> void:
+func _process(_dt: float) -> void:
+	for mid in active_timers.keys():
+		var a: Dictionary = active_timers[mid]
+		var left := ceili(minf((int(a.until)-Time.get_ticks_msec())/1000.0,float(a.wall)-Time.get_unix_time_from_system()))
+		var full := get_node_or_null("PhotoFullscreen")
+		if full and full.get_meta("mid")!=mid: full=null
+		if left > 0:
+			var count := Compose.digits(left) + " ثانیه"
+			if is_instance_valid(a.btn): a.btn.text = ("بستن · " if a.body.has_node("Picture") else "دیدن · ") + count
+			if full: full.get_node("Backdrop/Close").text = "بازگشت · " + count
+			continue
+		active_timers.erase(mid)
+		if full: full.hide(); full.queue_free()
+		if is_instance_valid(a.body):
+			var pic = a.body.get_node_or_null("Picture")
+			if pic: pic.hide(); pic.queue_free()
+		if is_instance_valid(a.btn): a.btn.text = "عکس منقضی شد"; a.btn.disabled = true
+
+func _fullscreen(tex: Texture2D, mid: int) -> void:
 	if has_node("PhotoFullscreen"): return
 	var layer_ui := CanvasLayer.new()
+	layer_ui.set_meta("mid",mid)
 	layer_ui.name = "PhotoFullscreen"
 	layer_ui.layer = 110
 	add_child(layer_ui)
 	var bg := ColorRect.new()
+	bg.name = "Backdrop"
 	bg.color = Color.BLACK
 	layer_ui.add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -209,6 +240,7 @@ func _fullscreen(tex: Texture2D) -> void:
 	bg.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var close := Button.new()
+	close.name = "Close"
 	close.text = "بازگشت به چت"
 	Paint.skin(close,Color("176f7c"),170,60)
 	bg.add_child(close)

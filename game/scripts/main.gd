@@ -102,7 +102,7 @@ var rec_tex := {}
 
 const INVITE_IMAGE := preload("res://art/invite.webp")
 const INVITE_BUTTON := Rect2(110, 302, 500, 56)
-const BUILD_CODE := 2 # Keep equal to Android export version/code.
+const BUILD_CODE := 3 # Keep equal to Android export version/code.
 const RELEASE_URL := "https://game.donitoo.ir/cheeno-release.json"
 var release_pending := false
 var release_dialog: Window
