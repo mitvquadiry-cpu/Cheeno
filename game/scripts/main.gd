@@ -102,6 +102,8 @@ var rec_tex := {}
 
 const BUILD_CODE := 1 # Keep equal to Android export version/code.
 const RELEASE_URL := "https://game.donitoo.ir/cheeno-release.json"
+var release_pending := false
+var release_dialog: AcceptDialog
 const SupportChat := preload("res://scripts/support_chat.gd")
 
 func _ready() -> void:
@@ -140,8 +142,9 @@ func _parse(rows: Array) -> Array:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_save_game()
-	elif what == NOTIFICATION_APPLICATION_RESUMED and Api.token != "":
-		refresh_profile()
+	elif what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
+		_check_release()
+		if Api.token != "": refresh_profile()
 
 
 # ---------- وضعیت بازی ----------
@@ -270,17 +273,21 @@ func _support() -> void:
 	var chat := SupportChat.new()
 	chat.name = "SupportChat"
 	add_child(chat)
-	chat.popup_centered_ratio(0.9)
+	chat.popup_centered_ratio(0.96)
 
 func _check_release() -> void:
+	if release_pending or (is_instance_valid(release_dialog) and release_dialog.visible): return
+	release_pending = true
 	var req := HTTPRequest.new()
 	req.timeout = 6.0
 	req.body_size_limit = 8192
 	add_child(req)
-	if req.request(RELEASE_URL,PackedStringArray(["Cache-Control: no-cache"])) != OK:
+	if req.request(RELEASE_URL + "?t=" + str(int(Time.get_unix_time_from_system())),PackedStringArray(["Cache-Control: no-cache"])) != OK:
+		release_pending = false
 		req.queue_free()
 		return
 	var res: Array = await req.request_completed
+	release_pending = false
 	req.queue_free()
 	if res[0] != HTTPRequest.RESULT_SUCCESS or res[1] != 200: return
 	var parsed = JSON.parse_string(res[3].get_string_from_utf8())
@@ -291,6 +298,8 @@ func _check_release() -> void:
 	if parsed.get("myket_ready") == true: stores["مایکت"] = "https://myket.ir/app/ir.donitoo.cheeno"
 	if stores.is_empty(): return
 	var d := _notice("به‌روزرسانی چینو", "نسخهٔ جدید آماده است. فروشگاه نصب بازی را انتخاب کن.")
+	release_dialog = d
+	d.ok_button_text = "بعداً"
 	for store in stores: d.add_button(store,true,store)
 	d.custom_action.connect(func(key): OS.shell_open(stores[str(key)]); d.hide())
 	d.popup_centered()
