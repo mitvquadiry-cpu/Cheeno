@@ -292,16 +292,19 @@ func _check_release() -> void:
 	if res[0] != HTTPRequest.RESULT_SUCCESS or res[1] != 200: return
 	var parsed = JSON.parse_string(res[3].get_string_from_utf8())
 	if not (parsed is Dictionary): return
-	if int(parsed.get("version_code",0)) <= BUILD_CODE: return
-	var stores: Dictionary = {}
-	if parsed.get("bazaar_ready") == true: stores["بازار"] = "https://cafebazaar.ir/app/ir.donitoo.cheeno"
-	if parsed.get("myket_ready") == true: stores["مایکت"] = "https://myket.ir/app/ir.donitoo.cheeno"
-	if stores.is_empty(): return
-	var d := _notice("به‌روزرسانی چینو", "نسخهٔ جدید آماده است. فروشگاه نصب بازی را انتخاب کن.")
+	var code := int(parsed.get("version_code",0))
+	if code <= BUILD_CODE: return
+	var apk_url := "https://game.donitoo.ir/downloads/cheeno-%d.apk" % code
+	var d := _notice("به‌روزرسانی چینو", "نسخهٔ جدید آماده است. فایل نصب از سایت چینو دانلود شود؟")
 	release_dialog = d
 	d.ok_button_text = "بعداً"
-	for store in stores: d.add_button(store,true,store)
-	d.custom_action.connect(func(key): OS.shell_open(stores[str(key)]); d.hide())
+	d.add_button("دانلود از سایت",true,"download")
+	d.custom_action.connect(func(key):
+		if key != &"download": return
+		if OS.shell_open(apk_url) == OK:
+			d.hide()
+		else:
+			d.dialog_text = "مرورگر باز نشد. نشانی دانلود:\n" + apk_url)
 	d.popup_centered()
 
 func boom_rect() -> Rect2:
