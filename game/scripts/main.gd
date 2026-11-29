@@ -105,7 +105,7 @@ const INVITE_BUTTON := Rect2(110, 302, 500, 56)
 const BUILD_CODE := 2 # Keep equal to Android export version/code.
 const RELEASE_URL := "https://game.donitoo.ir/cheeno-release.json"
 var release_pending := false
-var release_dialog: AcceptDialog
+var release_dialog: Window
 const SupportChat := preload("res://scripts/support_chat.gd")
 
 func _ready() -> void:
@@ -297,17 +297,10 @@ func _check_release() -> void:
 	var code := int(parsed.get("version_code",0))
 	if code <= BUILD_CODE: return
 	var apk_url := "https://game.donitoo.ir/downloads/cheeno-%d.apk" % code
-	var d := _notice("به‌روزرسانی چینو", "نسخهٔ جدید آماده است. فایل نصب از سایت چینو دانلود شود؟")
+	var d := preload("res://scripts/release_card.gd").new()
 	release_dialog = d
-	d.ok_button_text = "بعداً"
-	d.add_button("دانلود از سایت",true,"download")
-	d.custom_action.connect(func(key):
-		if key != &"download": return
-		if OS.shell_open(apk_url) == OK:
-			d.hide()
-		else:
-			d.dialog_text = "مرورگر باز نشد. نشانی دانلود:\n" + apk_url)
-	d.popup_centered()
+	add_child(d)
+	d.present(code, apk_url)
 
 func boom_rect() -> Rect2:
 	return Rect2(Vector2(40, 1216), Vector2(310, 56))
