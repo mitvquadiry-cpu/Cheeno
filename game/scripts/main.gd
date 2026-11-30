@@ -101,8 +101,29 @@ var rec_tex := {}
 
 
 const INVITE_IMAGE := preload("res://art/invite.webp")
-const INVITE_BUTTON := Rect2(110, 302, 500, 56)
-const BUILD_CODE := 3 # Keep equal to Android export version/code.
+const INVITE_BUTTON := Rect2(68, 276, 584, 64)
+var ref_code := ""
+var ref_message := ""
+var ref_ticket := 0
+
+func _profile_row(n: int) -> Rect2:
+	return Rect2(68, 620 + n * 76, 584, 66)
+
+func _open_referral() -> void:
+	panel = "referral"
+	ref_code = ""
+	ref_message = "در حال دریافت کد…"
+	ref_ticket += 1
+	var ticket := ref_ticket
+	var token := Api.token
+	var r: Dictionary = await Api.referral_info()
+	if ticket != ref_ticket or panel != "referral" or Api.token != token:
+		return
+	if r.ok:
+		ref_code = str(r.data.get("code", ""))
+	ref_message = "برای کپی کد لمس کن" if ref_code != "" else "دریافت نشد؛ برای تلاش دوباره لمس کن"
+	queue_redraw()
+const BUILD_CODE := 4 # Keep equal to Android export version/code.
 const RELEASE_URL := "https://game.donitoo.ir/cheeno-release.json"
 var release_pending := false
 var release_dialog: Window
@@ -370,13 +391,17 @@ func avatar_center() -> Vector2:
 
 
 func panel_rect() -> Rect2:
-	if panel == "profile" or panel == "name":
+	if panel == "profile":
+		return Rect2(20, 155, 680, 1020)
+	if panel == "name":
 		return Rect2(Vector2(40, 230), Vector2(640, 860))
 	return Rect2(Vector2(40, 280), Vector2(640, 720))
 
 
 func close_rect() -> Rect2:
-	if panel == "profile" or panel == "name":
+	if panel == "profile":
+		return Rect2(204, 1184, 312, 64)
+	if panel == "name":
 		return Rect2(Vector2(220, 1106), Vector2(280, 56))
 	return Rect2(Vector2(220, 920), Vector2(280, 56))
 
@@ -581,7 +606,7 @@ func _press_panel(p: Vector2) -> void:
 		return
 	# لمس بیرون پنل یا غیر از دکمهٔ بستن، پنل را نمی‌بندد
 	if close_rect().has_point(p):
-		if panel == "invite":
+		if panel in ["invite", "referral"]:
 			panel = "profile"
 			queue_redraw()
 			return
@@ -632,28 +657,37 @@ func _press_panel(p: Vector2) -> void:
 					Save.avatar = i
 					if Api.token != "":
 						Api.set_profile(i)
-			if Api.token != "" and Rect2(Vector2(110, 886), Vector2(500, 60)).has_point(p):
+			if Api.token != "" and _profile_row(4).has_point(p):
 				_pick_photo()
-			if Api.token != "" and Rect2(Vector2(110, 750), Vector2(500, 64)).has_point(p):
+			if Api.token != "" and _profile_row(1).has_point(p):
 				panel = "name"
 				name_text = ""
 				name_msg = ""
-			if Api.token != "" and Rect2(Vector2(110, 822), Vector2(500, 56)).has_point(p):
+			if Api.token != "" and _profile_row(2).has_point(p):
 				panel = "redeem"
 				login_text = ""
 				login_msg = ""
-			if Api.token != "" and is_admin and Rect2(Vector2(110, 1022), Vector2(500, 56)).has_point(p):
+			if Api.token != "" and _profile_row(3).has_point(p):
+				_open_referral()
+			if Api.token != "" and is_admin and _profile_row(6).has_point(p):
 				panel = "codes"
 				_load_codes()
-			if Api.token != "" and Rect2(Vector2(110, 954), Vector2(500, 56)).has_point(p) and not close_rect().has_point(p):
+			if Api.token != "" and _profile_row(5).has_point(p):
 				_open_chat()
-			if Rect2(Vector2(110, 650), Vector2(500, 70)).has_point(p):
+			if _profile_row(0).has_point(p):
 				if Api.token == "":
 					_open_login()
 				else:
 					Api.logout()
 					account_name = ""
 					account_balance = -1
+		"referral":
+			if Rect2(68, 440, 584, 140).has_point(p):
+				if ref_code == "":
+					_open_referral()
+				else:
+					DisplayServer.clipboard_set(ref_code)
+					ref_message = "کد کپی شد"
 		"login":
 			_login_pad(p)
 			if Rect2(Vector2(110, 500), Vector2(500, 64)).has_point(p):
@@ -1925,11 +1959,20 @@ func _draw() -> void:
 func _draw_panel(vp: Vector2, f: Font) -> void:
 	draw_rect(Rect2(Vector2.ZERO, vp), Color(0, 0, 0, 0.75))
 	var pr := panel_rect()
-	draw_rect(pr, Color("#1a1036"))
-	draw_rect(pr, Color("#4b3a8a"), false, 3.0)
-	var title: String = {"skins": "پوسته‌ها", "sound": "صدا", "invite": "معرفی به دوستان", "profile": "پروفایل", "login": "ورود", "shop": "خرید سکه", "records": "رکوردها", "name": "تغییر نام", "redeem": "کد هدیه", "codes": "کدهای هدیه", "newcode": "کد جدید", "daily": "هدیهٔ امروز"}.get(panel, "")
-	draw_string(f, Vector2(0, 288 if panel == "profile" else 330), title, HORIZONTAL_ALIGNMENT_CENTER, 720, 40, Color.WHITE)
-	draw_string(f, Vector2(0, 384 if panel == "profile" else (370 if panel != "skins" else 1000)), "سکه: %d" % _coins() if not panel in ["invite", "login", "name", "redeem", "newcode"] else "",
+	if panel in ["profile", "referral"]:
+		var card := StyleBoxFlat.new()
+		card.bg_color = Color("#20133d")
+		card.border_color = Color("#9577d6")
+		card.set_border_width_all(2)
+		card.set_corner_radius_all(34)
+		draw_style_box(card, pr)
+		draw_line(Vector2(305, pr.position.y + 18), Vector2(415, pr.position.y + 18), Color("#ffce73"), 4)
+	else:
+		draw_rect(pr, Color("#1a1036"))
+		draw_rect(pr, Color("#4b3a8a"), false, 3.0)
+	var title: String = {"skins": "پوسته‌ها", "sound": "صدا", "invite": "معرفی به دوستان", "referral": "کد شما", "profile": "پروفایل", "login": "ورود", "shop": "خرید سکه", "records": "رکوردها", "name": "تغییر نام", "redeem": "کد هدیه", "codes": "کدهای هدیه", "newcode": "کد جدید", "daily": "هدیهٔ امروز"}.get(panel, "")
+	draw_string(f, Vector2(0, 235 if panel == "profile" else (371 if panel == "referral" else 330)), title, HORIZONTAL_ALIGNMENT_CENTER, 720, 40, Color.WHITE)
+	draw_string(f, Vector2(0, 384 if panel == "profile" else (370 if panel != "skins" else 1000)), "سکه: %d" % _coins() if not panel in ["referral", "invite", "login", "name", "redeem", "newcode"] else "",
 		HORIZONTAL_ALIGNMENT_CENTER, 720, 24, Color("#ffd166"))
 	match panel:
 		"daily":
@@ -2004,12 +2047,17 @@ func _draw_panel(vp: Vector2, f: Font) -> void:
 		"invite":
 			var sz := INVITE_IMAGE.get_size() * (552.0 / INVITE_IMAGE.get_height())
 			draw_texture_rect(INVITE_IMAGE, Rect2(Vector2((720.0 - sz.x) / 2, 352), sz), false)
+		"referral":
+			_btn(Rect2(68, 440, 584, 140), ref_code if ref_code != "" else "…", Color("#513477"), 58, Color("#ffdb89"))
+			draw_string(f, Vector2(0, 628), ref_message, HORIZONTAL_ALIGNMENT_CENTER, 720, 25, Color("#decaff"))
+			draw_string(f, Vector2(0, 710), "دوستت کد تو را در «کد هدیه» وارد کند؛", HORIZONTAL_ALIGNMENT_CENTER, 720, 27, Color.WHITE)
+			draw_string(f, Vector2(0, 762), "هر دو ۲۰۰ سکه می‌گیرید!", HORIZONTAL_ALIGNMENT_CENTER, 720, 32, Color("#ffdc91"))
+			draw_string(f, Vector2(0, 832), "هر بازیکن فقط یک بار می‌تواند کد دعوت بزند.", HORIZONTAL_ALIGNMENT_CENTER, 720, 23, Color("#decaff"))
 		"profile":
-			_btn(INVITE_BUTTON, "معرفی به دوستان", Color("#8240bb"), 30)
-			draw_rect(INVITE_BUTTON, Color("#ffd57a"), false, 3.0)
+			_btn(INVITE_BUTTON, "معرفی به دوستان", Color("#7046aa"), 30)
 			_draw_avatar(Vector2(360, 440), 50)
 			if Api.token != "":
-				_btn(Rect2(Vector2(110, 886), Vector2(500, 60)), "عکس پروفایل (۵۰۰ سکه)", Color("#1f8a55"), 24)
+				_btn(_profile_row(4), "عکس پروفایل (۵۰۰ سکه)", Color("#246851"), 27)
 			draw_string(f, Vector2(0, 540 - 70), "", HORIZONTAL_ALIGNMENT_CENTER, 720, 10)
 			for i in AVATARS.size():
 				var c := Vector2(110 + i * 95, 540)
@@ -2018,13 +2066,14 @@ func _draw_panel(vp: Vector2, f: Font) -> void:
 					draw_arc(c, 42, 0, TAU, 32, Color.WHITE, 4.0)
 			var nm := "مهمان" if Api.token == "" else account_name
 			draw_string(f, Vector2(0, 610), nm, HORIZONTAL_ALIGNMENT_CENTER, 720, 28, Color.WHITE)
-			_btn(Rect2(Vector2(110, 650), Vector2(500, 70)), "ورود / ثبت‌نام" if Api.token == "" else "خروج از حساب", Color("#3a2a7a"), 26)
+			_btn(_profile_row(0), "ورود / ثبت‌نام" if Api.token == "" else "خروج از حساب", Color("#3a2a7a"), 26)
 			if Api.token != "":
-				_btn(Rect2(Vector2(110, 750), Vector2(500, 64)), "تغییر نام", Color("#2a1f55"), 26)
-				_btn(Rect2(Vector2(110, 822), Vector2(500, 56)), "کد هدیه", Color("#2a1f55"), 24)
+				_btn(_profile_row(1), "تغییر نام", Color("#39305a"), 27)
+				_btn(_profile_row(2), "کد هدیه", Color("#5c3267"), 28)
+				_btn(_profile_row(3), "کد شما", Color("#634329"), 30, Color("#ffdc91"))
 				if is_admin:
-					_btn(Rect2(Vector2(110, 1022), Vector2(500, 56)), "مدیریت کدها", Color("#5a2a55"), 22)
-				_btn(Rect2(Vector2(110, 954), Vector2(500, 56)), "چت خصوصی", Color("#1f5a55"), 24)
+					_btn(_profile_row(6), "مدیریت کدها", Color("#50324e"), 25)
+				_btn(_profile_row(5), "چت خصوصی", Color("#235958"), 27)
 		"redeem":
 			draw_string(f, Vector2(0, 372), "کد هدیه را وارد کن", HORIZONTAL_ALIGNMENT_CENTER, 720, 24, Color("#d9d0ff"))
 			var rr := Rect2(110, 404, 500, 72)

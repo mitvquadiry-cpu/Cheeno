@@ -71,7 +71,12 @@ func submit_lines(lines: int) -> Dictionary:
 	return await _request("lines", HTTPClient.METHOD_POST, {"lines": lines})
 
 
+func referral_info() -> Dictionary:
+	return await _request("referral/me", HTTPClient.METHOD_GET)
+
 func redeem_code(code: String) -> Dictionary:
+	if code.length() == 8 and code.begins_with("0"):
+		return await _request("referral/claim", HTTPClient.METHOD_POST, {"code": code})
 	return await _request("code/redeem", HTTPClient.METHOD_POST, {"code": code})
 
 
