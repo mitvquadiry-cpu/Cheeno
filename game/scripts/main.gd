@@ -100,6 +100,9 @@ var photo_tex: Texture2D
 var rec_tex := {}
 
 
+const INVITE_LINK := "https://game.donitoo.ir/downloads/cheeno.apk"
+const INVITE_COPY := Rect2(127, 834, 466, 66)
+var invite_copied := false
 const INVITE_IMAGE := preload("res://art/invite.webp")
 const INVITE_BUTTON := Rect2(68, 276, 584, 64)
 var ref_code := ""
@@ -123,7 +126,7 @@ func _open_referral() -> void:
 		ref_code = str(r.data.get("code", ""))
 	ref_message = "برای کپی کد لمس کن" if ref_code != "" else "دریافت نشد؛ برای تلاش دوباره لمس کن"
 	queue_redraw()
-const BUILD_CODE := 4 # Keep equal to Android export version/code.
+const BUILD_CODE := 5 # Keep equal to Android export version/code.
 const RELEASE_URL := "https://game.donitoo.ir/cheeno-release.json"
 var release_pending := false
 var release_dialog: Window
@@ -644,8 +647,14 @@ func _press_panel(p: Vector2) -> void:
 					photo_zoom = true
 					queue_redraw()
 					return
+		"invite":
+			if INVITE_COPY.has_point(p):
+				DisplayServer.clipboard_set(INVITE_LINK)
+				invite_copied = true
+				queue_redraw()
 		"profile":
 			if INVITE_BUTTON.has_point(p):
+				invite_copied = false
 				panel = "invite"
 				queue_redraw()
 				return
@@ -2045,8 +2054,9 @@ func _draw_panel(vp: Vector2, f: Font) -> void:
 			draw_rect(Rect2(s.position, Vector2(s.size.x * Save.volume, s.size.y)), Color("#ff6ad5"))
 			draw_circle(Vector2(s.position.x + s.size.x * Save.volume, s.position.y + 20), 24, Color.WHITE)
 		"invite":
-			var sz := INVITE_IMAGE.get_size() * (552.0 / INVITE_IMAGE.get_height())
+			var sz := INVITE_IMAGE.get_size() * (466.0 / INVITE_IMAGE.get_height())
 			draw_texture_rect(INVITE_IMAGE, Rect2(Vector2((720.0 - sz.x) / 2, 352), sz), false)
+			_btn(INVITE_COPY, "لینک کپی شد" if invite_copied else "کپی لینک دانلود", Color("#246851"), 28)
 		"referral":
 			_btn(Rect2(68, 440, 584, 140), ref_code if ref_code != "" else "…", Color("#513477"), 58, Color("#ffdb89"))
 			draw_string(f, Vector2(0, 628), ref_message, HORIZONTAL_ALIGNMENT_CENTER, 720, 25, Color("#decaff"))
