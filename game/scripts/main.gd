@@ -126,7 +126,7 @@ func _open_referral() -> void:
 		ref_code = str(r.data.get("code", ""))
 	ref_message = "برای کپی کد لمس کن" if ref_code != "" else "دریافت نشد؛ برای تلاش دوباره لمس کن"
 	queue_redraw()
-const BUILD_CODE := 6 # Keep equal to Android export version/code.
+const BUILD_CODE := 7 # Keep equal to Android export version/code.
 const RELEASE_URL := "https://game.donitoo.ir/cheeno-release.json"
 var release_pending := false
 var release_dialog: Window
@@ -262,22 +262,27 @@ func cell_pos(c: int, r: int) -> Vector2:
 
 
 func slot_rect(i: int) -> Rect2:
+	if wide: return Rect2(1230, 335 + i * 145, 385, 130)
 	return Rect2(Vector2(60 + i * 200, 895), Vector2(180, 180))
 
 
 func top_btn(i: int) -> Rect2:
+	if wide: return Rect2(42 + i * 145, 22, 132, 54)
 	return Rect2(Vector2(15 + i * 140, 10), Vector2(130, 50))
 
 
 func hint_rect() -> Rect2:
+	if wide: return _tool_row(0)
 	return Rect2(Vector2(40, 1084), Vector2(310, 56))
 
 
 func shuffle_rect() -> Rect2:
+	if wide: return _tool_row(1)
 	return Rect2(Vector2(370, 1084), Vector2(310, 56))
 
 
 func support_rect() -> Rect2:
+	if wide: return Rect2(45, 630, 188, 60)
 	return Rect2(Vector2(370,1216),Vector2(310,56))
 
 func _notice(title_text: String, body: String) -> AcceptDialog:
@@ -327,6 +332,7 @@ func _check_release() -> void:
 	d.present(code, apk_url)
 
 func boom_rect() -> Rect2:
+	if wide: return _tool_row(4)
 	return Rect2(Vector2(40, 1216), Vector2(310, 56))
 
 
@@ -370,18 +376,22 @@ func _explode() -> void:
 
 
 func undo_rect() -> Rect2:
+	if wide: return _tool_row(2)
 	return Rect2(Vector2(40, 1150), Vector2(310, 56))
 
 
 func rotate_rect() -> Rect2:
+	if wide: return _tool_row(3)
 	return Rect2(Vector2(370, 1150), Vector2(310, 56))
 
 
 func shop_rect() -> Rect2:
+	if wide: return Rect2(45, 704, 400, 60)
 	return Rect2(Vector2(30, 92), Vector2(200, 56))
 
 
 func records_rect() -> Rect2:
+	if wide: return Rect2(249, 630, 196, 60)
 	return Rect2(Vector2(490, 92), Vector2(200, 56))
 
 
@@ -390,6 +400,7 @@ func pack_rect(i: int) -> Rect2:
 
 
 func avatar_center() -> Vector2:
+	if wide: return Vector2(1422, 144)
 	return Vector2(360, 120)
 
 
@@ -453,7 +464,46 @@ func _sync_native() -> void:
 		native_edit.text = name_text
 
 
+# Fixed design coordinates for the landscape board. Rendering and pointer input
+# use inverse transforms; the original portrait layout stays unchanged.
+const WIDE_SIZE := Vector2(1680, 840)
+var wide := false
+var wide_scale := 1.0
+var wide_offset := Vector2.ZERO
+var requested_orientation := -1
+
+func _home_only() -> bool:
+	if time < 1.5 or panel != "" or game_over or photo_zoom:
+		return false
+	for child in get_children():
+		if child is CanvasLayer or (child is Window and child.visible):
+			return false
+	return true
+
+func _sync_layout() -> void:
+	var home := _home_only()
+	var mode := DisplayServer.SCREEN_SENSOR if home else DisplayServer.SCREEN_PORTRAIT
+	if OS.get_name() == "Android" and mode != requested_orientation:
+		DisplayServer.screen_set_orientation(mode)
+		requested_orientation = mode
+	var vp := get_viewport_rect().size
+	var next := home and get_window().size.x > get_window().size.y
+	if next != wide:
+		drag = -1
+		pressed_pos = Vector2(-1,-1)
+		flashes.clear()
+	wide = next
+	board_origin = Vector2(540, 145) if wide else Vector2(60, 260)
+	if wide:
+		wide_scale = minf(vp.x / WIDE_SIZE.x, vp.y / WIDE_SIZE.y)
+		wide_offset = (vp - WIDE_SIZE * wide_scale) * 0.5
+	top_off = 0.0 if wide else clampf((vp.y - 1280.0) * 0.5, 0.0, 90.0)
+
+func _tool_row(i: int) -> Rect2:
+	return Rect2(45, 190 + i * 82, 400, 65)
+
 func _process(delta: float) -> void:
+	_sync_layout()
 	_sync_native()
 	time += delta
 	for fl in flashes:
@@ -476,7 +526,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	var event := ev.duplicate()
 	if event is InputEventMouse:
-		event.position.y -= top_off
+		event.position = (event.position - wide_offset) / wide_scale if wide else event.position - Vector2(0, top_off)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			pressed_pos = event.position
@@ -1205,7 +1255,7 @@ func _shuffle() -> void:
 
 func _ghost_tl(i: int, p: Vector2) -> Vector2:
 	var sz := _piece_size(hand[i].cells)
-	return p - Vector2(sz) * cell * 0.5 - Vector2(0, LIFT)
+	return p - Vector2(sz) * cell * 0.5 - Vector2(0, 45 if wide else LIFT)
 
 
 func _target_cell(i: int, p: Vector2) -> Vector2i:
@@ -1856,8 +1906,16 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2(160, 720), Vector2(400 * clampf(time / 1.5, 0, 1), 10)), Color("#ff6ad5"))
 		return
 	_draw_background(vp)
-	top_off = clampf((vp.y - 1280.0) * 0.5, 0.0, 90.0)
-	draw_set_transform(Vector2(0, top_off))
+	if wide:
+		draw_set_transform(wide_offset, 0, Vector2.ONE * wide_scale)
+		for r in [Rect2(25, 105, 440, 675), Rect2(1207, 97, 430, 683)]:
+			draw_rect(r, Color("#201630"))
+			draw_rect(r, Color("#493758"), false, 2)
+		draw_string(f, Vector2(45,159), "ابزارهای بازی", HORIZONTAL_ALIGNMENT_CENTER, 400, 30)
+		draw_string(f, Vector2(1230,311), "قطعه‌های شما", HORIZONTAL_ALIGNMENT_CENTER, 385, 28)
+		draw_string(f, Vector2(1230,65), "چینو", HORIZONTAL_ALIGNMENT_CENTER, 385, 44, Color("#ffda8a"))
+	else:
+		draw_set_transform(Vector2(0, top_off))
 
 	var labels := ["ذخیره", "ریست", "پوسته", "صدا", "خروج"]
 	for i in 5:
@@ -1872,11 +1930,14 @@ func _draw() -> void:
 		draw_circle(bc, 17, Color("#e53935"))
 		draw_string(f, bc + Vector2(-17, 8), str(mini(unread_count, 99)), HORIZONTAL_ALIGNMENT_CENTER, 34, 22, Color.WHITE)
 	var nm := "مهمان (لمس کن)" if Api.token == "" else account_name
-	draw_string(f, Vector2(0, 195), nm, HORIZONTAL_ALIGNMENT_CENTER, 720, 24, Color("#ffd166"))
+	draw_string(f, Vector2(1222, 211) if wide else Vector2(0, 195), nm, HORIZONTAL_ALIGNMENT_CENTER, 400 if wide else 720, 24, Color("#ffd166"))
 	var col := Color("#d9d0ff")
-	draw_string(f, Vector2(140, 232), "رکورد: %d" % maxi(Save.best_score, account_best), HORIZONTAL_ALIGNMENT_LEFT, 240, 26, col)
-	draw_string(f, Vector2(0, 232), "سکه: %d" % _coins(), HORIZONTAL_ALIGNMENT_CENTER, 720, 26, col)
-	draw_string(f, Vector2(420, 232), "امتیاز: %d" % score, HORIZONTAL_ALIGNMENT_RIGHT, 240, 26, col)
+	if wide:
+		draw_string(f, Vector2(1215,259), "امتیاز: %d   سکه: %d   رکورد: %d" % [score, _coins(), maxi(Save.best_score, account_best)], HORIZONTAL_ALIGNMENT_CENTER, 415, 23, col)
+	else:
+		draw_string(f, Vector2(140, 232), "رکورد: %d" % maxi(Save.best_score, account_best), HORIZONTAL_ALIGNMENT_LEFT, 240, 26, col)
+		draw_string(f, Vector2(0, 232), "سکه: %d" % _coins(), HORIZONTAL_ALIGNMENT_CENTER, 720, 26, col)
+		draw_string(f, Vector2(420, 232), "امتیاز: %d" % score, HORIZONTAL_ALIGNMENT_RIGHT, 240, 26, col)
 
 	var side := n * cell
 	var frame := Rect2(board_origin - Vector2(14, 14), Vector2(side + 28, side + 28))
@@ -1898,6 +1959,7 @@ func _draw() -> void:
 			continue
 		var sz := _piece_size(piece.cells)
 		var hc := minf(40.0, 160.0 / maxi(sz.x, sz.y))
+		if wide: hc = minf(hc, 112.0 / sz.y)
 		var origin := rect.position + (rect.size - Vector2(sz) * hc) / 2
 		for v in piece.cells:
 			_draw_block(origin + Vector2(v) * hc, hc, _col(piece.color))
@@ -1939,7 +2001,7 @@ func _draw() -> void:
 	_btn(records_rect(), "رکوردها", Color("#140d2b"), 22)
 
 	if msg != "":
-		draw_string(f, Vector2(0, 1296), msg, HORIZONTAL_ALIGNMENT_CENTER, 720, 22, Color("#d9d0ff"))
+		draw_string(f, Vector2(470, 806) if wide else Vector2(0, 1296), msg, HORIZONTAL_ALIGNMENT_CENTER, 740 if wide else 720, 22, Color("#d9d0ff"))
 
 	if game_over:
 		draw_rect(Rect2(Vector2.ZERO, vp), Color(0, 0, 0, 0.75))
