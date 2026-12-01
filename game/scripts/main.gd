@@ -126,7 +126,7 @@ func _open_referral() -> void:
 		ref_code = str(r.data.get("code", ""))
 	ref_message = "برای کپی کد لمس کن" if ref_code != "" else "دریافت نشد؛ برای تلاش دوباره لمس کن"
 	queue_redraw()
-const BUILD_CODE := 5 # Keep equal to Android export version/code.
+const BUILD_CODE := 6 # Keep equal to Android export version/code.
 const RELEASE_URL := "https://game.donitoo.ir/cheeno-release.json"
 var release_pending := false
 var release_dialog: Window
