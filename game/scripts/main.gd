@@ -126,7 +126,7 @@ func _open_referral() -> void:
 		ref_code = str(r.data.get("code", ""))
 	ref_message = "برای کپی کد لمس کن" if ref_code != "" else "دریافت نشد؛ برای تلاش دوباره لمس کن"
 	queue_redraw()
-const BUILD_CODE := 7 # Keep equal to Android export version/code.
+const BUILD_CODE := 8 # Keep equal to Android export version/code.
 const RELEASE_URL := "https://game.donitoo.ir/cheeno-release.json"
 var release_pending := false
 var release_dialog: Window
@@ -2125,6 +2125,8 @@ func _draw_panel(vp: Vector2, f: Font) -> void:
 			draw_string(f, Vector2(0, 710), "دوستت کد تو را در «کد هدیه» وارد کند؛", HORIZONTAL_ALIGNMENT_CENTER, 720, 27, Color.WHITE)
 			draw_string(f, Vector2(0, 762), "هر دو ۲۰۰ سکه می‌گیرید!", HORIZONTAL_ALIGNMENT_CENTER, 720, 32, Color("#ffdc91"))
 			draw_string(f, Vector2(0, 832), "هر بازیکن فقط یک بار می‌تواند کد دعوت بزند.", HORIZONTAL_ALIGNMENT_CENTER, 720, 23, Color("#decaff"))
+			draw_string(f, Vector2(0, 865), "با هر ۱٬۰۰۰ بازیکن متفاوت که کدت را ثبت کنند،", HORIZONTAL_ALIGNMENT_CENTER, 720, 23, Color.WHITE)
+			draw_string(f, Vector2(0, 899), "علاوه بر سکه‌ها، ۱۰۰٬۰۰۰ امتیاز به رکوردت اضافه می‌شود.", HORIZONTAL_ALIGNMENT_CENTER, 720, 22, Color("#ffdc91"))
 		"profile":
 			_btn(INVITE_BUTTON, "معرفی به دوستان", Color("#7046aa"), 30)
 			_draw_avatar(Vector2(360, 440), 50)
